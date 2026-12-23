@@ -23,8 +23,11 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+# Must come before hospital_tools: it puts src/ on the path. Vercel loads this
+# file directly, so nothing else has imported the app package yet.
+from app import __version__  # isort: split
+
 import hospital_tools
-from app import __version__
 from app.config import PROJECT_ROOT, get_settings
 from app.safety import EMERGENCY_MESSAGE, clean_user_text, looks_like_emergency
 from app.telemetry import setup_telemetry

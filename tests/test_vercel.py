@@ -1,5 +1,8 @@
 """Behaviour that only applies when the app runs on Vercel."""
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -60,3 +63,17 @@ def test_bookings_go_to_the_temp_folder(on_vercel, monkeypatch, tmp_path):
     monkeypatch.setattr(ht.tempfile, "gettempdir", lambda: str(tmp_path))
     assert json.loads(ht.book_appointment("PAT-1001", "Laboratory", "2027-01-05"))["status"] == "confirmed"
     assert (tmp_path / "carecompanion" / "bookings.json").exists()
+
+
+def test_app_starts_when_loaded_by_file_path():
+    """Vercel loads app/main.py as a file, without importing the app package first."""
+    root = Path(__file__).resolve().parent.parent
+    code = (
+        "import importlib.util, sys; sys.path.insert(0, '.');"
+        "s = importlib.util.spec_from_file_location('entry', 'app/main.py');"
+        "m = importlib.util.module_from_spec(s); sys.modules['entry'] = m;"
+        "s.loader.exec_module(m); print(m.app.title)"
+    )
+    r = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert "CareCompanion API" in r.stdout
