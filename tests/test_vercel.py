@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import hospital_tools as ht
+import record_store
 
 
 @pytest.fixture
@@ -60,7 +61,7 @@ def test_status_and_credential(on_vercel, client):
 
 def test_bookings_go_to_the_temp_folder(on_vercel, monkeypatch, tmp_path):
     monkeypatch.setenv("CARECOMPANION_DATA_DIR", "")
-    monkeypatch.setattr(ht.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(record_store.tempfile, "gettempdir", lambda: str(tmp_path))
     assert json.loads(ht.book_appointment("PAT-1001", "Laboratory", "2027-01-05"))["status"] == "confirmed"
     assert (tmp_path / "carecompanion" / "bookings.json").exists()
 

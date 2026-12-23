@@ -12,8 +12,8 @@ __pycache__/
 *.publishsettings
 
 # Runtime data written by the labs / web app
-data/bookings.json
-data/bookings.tmp
+data/bookings.*
+data/patients_added.*
 
 # Editors / OS
 .vscode/

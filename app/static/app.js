@@ -1,6 +1,13 @@
 /* CareCompanion web interface - plain JavaScript, no build step. */
 "use strict";
 
+/* A date a number of days from now, as YYYY-MM-DD in local time */
+const dayFromNow = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 const ASSISTANTS = {
   carecompanion: {
     name: "CareCompanion", line: "blue",
@@ -16,11 +23,12 @@ const ASSISTANTS = {
   scheduling: {
     name: "Scheduling", line: "green",
     welcome: "Let's sort out appointments.",
-    intro: "I look patients up in the hospital registry, check what's already booked and book new visits. Every answer comes from the records, never from guesswork.",
+    intro: "I look patients up in the hospital registry, check what's already booked, book new visits and register new patients. Every answer comes from the records, never from guesswork.",
     placeholder: "Ask about a patient's appointments…",
     suggestions: [
       "Does Maria Rivera have any appointments coming up?",
-      "Book James Okafor into Physical Therapy on 2026-08-18.",
+      `Book James Okafor into Physical Therapy on ${dayFromNow(14)}.`,
+      "Register a new patient: Asha Verma, born 1990-05-17.",
       "What is Linh Tran booked for?",
     ],
   },
@@ -273,7 +281,7 @@ async function send(text) {
     Object.assign(pending, { pending: false, text: data.reply || "(No answer returned.)",
       steps: data.steps, citations: data.citations });
     if (data.emergency) state.emergencies[assistant] = data.emergency_message;
-    if (data.data_changed) { state.patients = []; toast("Appointments updated. See Patients & appointments."); }
+    if (data.data_changed) { state.patients = []; toast("Records updated. See Patients & appointments."); }
   } catch (err) {
     Object.assign(pending, { pending: false, error: true, text: err.message });
   } finally {
@@ -325,7 +333,7 @@ function renderPatientList() {
       const b = document.createElement("button");
       b.type = "button"; b.className = "patient-item"; b.setAttribute("role", "option");
       b.setAttribute("aria-selected", String(p.id === state.selectedPatient));
-      const next = p.nextAppointment ? `Next: ${p.nextAppointment.department}, ${fmtDate(p.nextAppointment.datetime).day}` : "No appointments";
+      const next = p.nextAppointment ? `Next: ${p.nextAppointment.department}, ${fmtDate(p.nextAppointment.datetime).day}` : "No upcoming appointments";
       b.innerHTML = `<span class="pi-name">${escapeHtml(p.name)}</span>
         <span class="pi-meta">${escapeHtml(p.id)}, born ${escapeHtml(p.birthDate)}</span>
         <span class="pi-meta">${escapeHtml(next)}</span>`;
@@ -366,8 +374,44 @@ async function selectPatient(id, highlightNewest = false, freshId = null) {
   } catch (e) { tl.innerHTML = `<li><span>${escapeHtml(e.message)}</span></li>`; }
 
   const form = $(".book", box);
+  form.date.min = dayFromNow(0);
   form.addEventListener("submit", (ev) => book(ev, id));
   if (highlightNewest) $(".book button", box).focus();
+}
+
+function showAddPatient() {
+  state.selectedPatient = null;
+  if (state.patients.length) renderPatientList();
+  const box = $("#patient-detail");
+  box.textContent = "";
+  box.append($("#tpl-add-patient").content.cloneNode(true));
+  const form = $("#patient-form", box);
+  form.birth_date.max = dayFromNow(0);
+  form.addEventListener("submit", addPatient);
+  form.elements.name.focus();
+}
+
+async function addPatient(ev) {
+  ev.preventDefault();
+  const form = ev.currentTarget;
+  const err = $(".form-error", form);
+  const body = Object.fromEntries(new FormData(form));
+  err.textContent = "";
+  if (!body.name.trim()) { err.textContent = "Enter the patient's full name."; form.elements.name.focus(); return; }
+  if (!body.birth_date) { err.textContent = "Choose the date of birth."; form.birth_date.focus(); return; }
+  const btn = $("button[type=submit]", form);
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const p = await api("/api/patients", { method: "POST", body });
+    toast(`${p.name} added as ${p.id}`);
+    state.patients = [];
+    $("#patient-filter").value = "";
+    state.selectedPatient = p.id;
+    await loadPatients();
+  } catch (e) {
+    err.textContent = e.message;
+    btn.disabled = false; btn.textContent = "Save patient";
+  }
 }
 
 async function book(ev, patientId) {
@@ -484,6 +528,7 @@ async function loadStatus() {
     $("#st-env").textContent = s.environment;
     $("#st-model").textContent = s.model;
     $("#st-agent").textContent = s.agent;
+    $("#st-storage").textContent = s.storage;
     $("#st-monitor").textContent = s.monitoring ? "On" : "Off";
     $("#st-monitor").className = s.monitoring ? "on" : "";
     $("#config-notice").hidden = s.configured;
@@ -523,6 +568,7 @@ function init() {
   });
 
   $("#patient-filter").addEventListener("input", renderPatientList);
+  $("#add-patient").addEventListener("click", showAddPatient);
 
   $("#discharge-form").addEventListener("submit", runDischarge);
   $$("input[name=source]").forEach((r) => r.addEventListener("change", () => {

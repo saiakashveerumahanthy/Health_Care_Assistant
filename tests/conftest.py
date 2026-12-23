@@ -3,6 +3,8 @@
 The tests never call Azure. Every AI call is replaced with a fake, so the
 CI pipeline runs in seconds, costs nothing and needs no secrets.
 """
+from datetime import date
+
 import pytest
 
 FAKE_ENDPOINT = "https://test-resource.services.ai.azure.com/api/projects/test-project"
@@ -17,6 +19,10 @@ def test_env(monkeypatch, tmp_path):
     monkeypatch.delenv("WEBSITE_SITE_NAME", raising=False)
     monkeypatch.delenv("VERCEL", raising=False)
     monkeypatch.setenv("APP_PASSWORD", "")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    import hospital_tools
+
+    monkeypatch.setattr(hospital_tools, "today", lambda: date(2026, 1, 1))  # tests book fixed dates
     monkeypatch.delenv("APPLICATIONINSIGHTS_CONNECTION_STRING", raising=False)
     from app.config import get_settings
 

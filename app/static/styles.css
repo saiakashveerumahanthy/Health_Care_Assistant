@@ -189,7 +189,7 @@ main { flex: 1; display: flex; padding: 24px 40px 32px; outline: none; }
 .btn:disabled { opacity: 0.55; cursor: progress; }
 .link-btn { border: 0; background: none; padding: 0; color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 0.92rem; }
 
-input[type="search"], input[type="date"], select, textarea {
+input[type="search"], input[type="date"], input[type="text"], input[type="tel"], select, textarea {
   width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: var(--r-sm);
   background: var(--surface);
 }
@@ -300,6 +300,9 @@ input[type="search"], input[type="date"], select, textarea {
 .book { padding: 20px 20px 8px; border-radius: var(--r-md); background: var(--surface-2); }
 .book-fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: 14px; align-items: end; }
 .book label { display: grid; grid-template-rows: auto 44px; gap: 6px; font-size: 0.9rem; font-weight: 500; }
+.patient-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0 18px; }
+.patient-fields .wide { grid-column: 1 / -1; }
+#add-patient { margin-top: 12px; width: 100%; }
 .form-error { color: var(--danger); font-size: 0.9rem; margin-top: 8px; min-height: 1.2em; }
 
 /* ---------- Discharge ---------- */
@@ -370,7 +373,7 @@ input[type="search"], input[type="date"], select, textarea {
   .pipeline { grid-template-columns: 1fr; gap: 14px; }
   .pipeline li::after { display: none; }
   .pipeline li { flex-direction: row; }
-  .book-fields { grid-template-columns: 1fr; }
+  .book-fields, .patient-fields { grid-template-columns: 1fr; }
   .composer-row .hint { display: none; }
   .composer-row { justify-content: space-between; }
   .timeline li { grid-template-columns: 1fr auto; }

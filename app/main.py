@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from app import __version__  # isort: split
 
 import hospital_tools
+import record_store
 from app.config import PROJECT_ROOT, get_settings
 from app.safety import EMERGENCY_MESSAGE, clean_user_text, looks_like_emergency
 from app.telemetry import setup_telemetry
@@ -177,6 +178,13 @@ def _friendly_error(exc: Exception) -> tuple[int, str]:
     return 502, "The AI service returned an error. Please try again in a moment."
 
 
+@app.exception_handler(record_store.StoreError)
+async def store_error(_: Request, exc: record_store.StoreError):
+    log.error("Record store: %s (%s)", exc, type(exc.__cause__).__name__)
+    return JSONResponse({"detail": "The patient records can't be reached right now. Please try again in a moment."},
+                        status_code=503)
+
+
 async def _guarded(coro_or_fn, *args):
     if not get_settings().is_configured:
         if hasattr(coro_or_fn, "close"):
@@ -214,6 +222,7 @@ def status(request: Request):
         "model": s.model_deployment,
         "agent": s.agent_name,
         "monitoring": bool(s.appinsights_connection_string),
+        "storage": record_store.describe(),
         # Set by App Service Authentication when sign-in is enabled (Section 17)
         "user": request.headers.get("x-ms-client-principal-name"),
     }
@@ -224,12 +233,28 @@ def status(request: Request):
 # ---------------------------------------------------------------------------
 @app.get("/api/patients")
 def patients():
-    result = []
-    for p in hospital_tools.list_patients():
-        appts = hospital_tools.list_appointments(p["id"])
-        result.append({**p, "appointmentCount": len(appts),
-                       "nextAppointment": appts[0] if appts else None})
-    return result
+    by_patient = defaultdict(list)
+    for a in hospital_tools.list_appointments():
+        by_patient[a["patientId"]].append(a)
+    return [{**p, "appointmentCount": len(by_patient[p["id"]]),
+             "nextAppointment": next(filter(hospital_tools.is_upcoming, by_patient[p["id"]]), None)}
+            for p in hospital_tools.list_patients()]
+
+
+class PatientRequest(BaseModel):
+    name: str = Field(..., max_length=80)
+    birth_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    phone: str = Field("", max_length=25)
+    primary_care: str = Field("", max_length=80)
+    notes: str = Field("", max_length=200)
+
+
+@app.post("/api/patients", status_code=201)
+def create_patient(body: PatientRequest):
+    result = json.loads(hospital_tools.add_patient(**body.model_dump()))
+    if result["status"] != "registered":
+        raise HTTPException(400, result["message"])
+    return result["patient"]
 
 
 @app.get("/api/patients/{patient_id}/appointments")

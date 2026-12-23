@@ -4,22 +4,34 @@
   coordinator  - Lab 6 care coordinator that consults specialist agents
   docs         - Lab 7 IT helpdesk agent using the Microsoft Learn MCP server
 
-Instructions are copied from the lab scripts on purpose, so what trainees
-tested in the terminal is exactly what runs in the web app.
+Instructions come from the lab scripts. The web app's scheduling assistant
+can also register new patients.
 """
 import asyncio
+import json
 import time
 import uuid
 
 from app.azure_clients import make_chat_client
-from hospital_tools import book_appointment, find_patient, get_appointments
+from hospital_tools import (
+    book_appointment,
+    find_patient,
+    get_appointments,
+    register_patient,
+    saved_changes,
+    today,
+)
 
 SCHEDULING_INSTRUCTIONS = (
     "You are the scheduling assistant for Northfield General "
     "Hospital. Always use your tools to look up patients and "
     "appointments before answering; never invent records. "
     "Confirm the patient's identity (name -> patient ID) before "
-    "booking anything. Never give medical advice."
+    "booking anything. Never give medical advice. "
+    "Register a new patient only when the user clearly asks for it. "
+    "You need their full name and date of birth; ask if either is "
+    "missing, and never make them up. If a tool returns an error, say "
+    "what went wrong and never claim it worked."
 )
 RECORDS_INSTRUCTIONS = (
     "You look up Northfield General patient records with your tool "
@@ -48,10 +60,14 @@ TOOL_LABELS = {
     "find_patient": "Looked up patient record",
     "get_appointments": "Checked appointments",
     "book_appointment": "Booked appointment",
+    "register_patient": "Registered new patient",
     "records_specialist": "Consulted Records Specialist agent",
     "scheduling_specialist": "Consulted Scheduling Specialist agent",
 }
-WRITE_TOOLS = {"book_appointment", "scheduling_specialist"}
+FAILED_LABELS = {
+    "book_appointment": "Tried to book, but nothing was booked",
+    "register_patient": "Tried to register, but nothing was saved",
+}
 
 _SESSION_TTL_SECONDS = 30 * 60
 _MAX_SESSIONS = 500
@@ -100,7 +116,7 @@ async def _get_agent(kind: str):
                 client=make_chat_client(),
                 name="SchedulingAssistant",
                 instructions=SCHEDULING_INSTRUCTIONS,
-                tools=[find_patient, get_appointments, book_appointment],
+                tools=[find_patient, get_appointments, book_appointment, register_patient],
             )
         elif kind == "coordinator":
             records = Agent(
@@ -140,13 +156,25 @@ async def _get_agent(kind: str):
 
 def tool_steps(response) -> list[dict]:
     """Turn the function calls inside an agent response into a UI trace."""
+    contents = [c for m in getattr(response, "messages", None) or [] for c in getattr(m, "contents", None) or []]
+    results = {c.call_id: c.result for c in contents if getattr(c, "type", None) == "function_result"}
     steps = []
-    for message in getattr(response, "messages", None) or []:
-        for content in getattr(message, "contents", None) or []:
-            if getattr(content, "type", None) == "function_call":
-                name = getattr(content, "name", "") or "tool"
-                steps.append({"tool": name, "label": TOOL_LABELS.get(name, f"Used {name}")})
+    for content in contents:
+        if getattr(content, "type", None) == "function_call":
+            name = getattr(content, "name", "") or "tool"
+            label = TOOL_LABELS.get(name, f"Used {name}")
+            if name in FAILED_LABELS and not _saved(results.get(content.call_id)):
+                label = FAILED_LABELS[name]
+            steps.append({"tool": name, "label": label})
     return steps
+
+
+def _saved(result) -> bool:
+    """True if a booking or registration tool reported success."""
+    try:
+        return json.loads(result)["status"] in ("confirmed", "registered")
+    except (TypeError, ValueError, KeyError):
+        return False
 
 
 async def ask(kind: str, message: str, session_key: str | None) -> dict:
@@ -155,14 +183,19 @@ async def ask(kind: str, message: str, session_key: str | None) -> dict:
 
     agent = await _get_agent(kind)
     session_key, session = _sessions[kind].get_or_create(session_key, agent)
-    result = await agent.run(message, session=session)
+    changes: list[str] = []
+    token = saved_changes.set(changes)
+    try:
+        result = await agent.run(f"(Today is {today():%A %Y-%m-%d}.)\n{message}", session=session)
+    finally:
+        saved_changes.reset(token)
     steps = tool_steps(result)
     return {
         "reply": result.text,
         "conversation_id": session_key,
         "citations": [],
         "steps": steps,
-        "data_changed": any(s["tool"] in WRITE_TOOLS for s in steps),
+        "data_changed": bool(changes),
     }
 
 

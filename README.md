@@ -18,7 +18,8 @@ All data is synthetic. Never use real patient data in a lab environment.
 | Path | What it is |
 |---|---|
 | `src/lab01_chat.py` … `src/lab07_mcp.py` | The lab scripts (Labs 1–7) |
-| `src/hospital_tools.py` | Patient and appointment tools, shared by the labs and the web app. Bookings are saved to `bookings.json`. |
+| `src/hospital_tools.py` | Patient and appointment tools, shared by the labs and the web app. |
+| `src/record_store.py` | Saves new patients and bookings: in Postgres when `DATABASE_URL` is set, otherwise in JSON files |
 | `src/lab07_cleanup.py` | Deletes vector stores, uploaded files and the agent |
 | `data/` | Mock patient records, policies (RAG) and the discharge note |
 | `app/main.py` | Web API, security headers, rate limiting, health check |
@@ -87,8 +88,13 @@ environment variables before the first deployment:
 | `APP_PASSWORD` | A long password. Visitors type any user name and this password. |
 | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | A service principal with the **Foundry User** role on the Foundry resource |
 
-Without `APP_PASSWORD` the site stays closed. On Vercel, bookings and the
-scheduling chat's memory are temporary and can disappear at any time.
+Without `APP_PASSWORD` the site stays closed.
+
+**Database:** in the Vercel project, open **Storage**, create a free **Neon** Postgres
+database and connect it to the project with no custom prefix. This adds
+`DATABASE_URL`. Redeploy, and the sidebar shows "Records saved in: Database".
+The app creates its own table. Without a database, new patients and bookings on
+Vercel are temporary. The scheduling chat's memory is always temporary.
 
 ## CI/CD
 

@@ -172,8 +172,12 @@ def test_tool_steps_from_agent_response():
     response = AgentResponse(messages=[
         Message("assistant", [Content.from_function_call(call_id="1", name="find_patient", arguments="{}")]),
         Message("assistant", [Content.from_function_call(call_id="2", name="book_appointment", arguments="{}")]),
+        Message("tool", [Content.from_function_result(call_id="2", result='{"status": "confirmed"}')]),
+        Message("assistant", [Content.from_function_call(call_id="3", name="book_appointment", arguments="{}")]),
+        Message("tool", [Content.from_function_result(call_id="3", result='{"status": "error"}')]),
     ])
-    assert [s["label"] for s in tool_steps(response)] == ["Looked up patient record", "Booked appointment"]
+    assert [s["label"] for s in tool_steps(response)] == [
+        "Looked up patient record", "Booked appointment", "Tried to book, but nothing was booked"]
 
 
 def test_wrapped_credential_error_says_az_login(client, monkeypatch):

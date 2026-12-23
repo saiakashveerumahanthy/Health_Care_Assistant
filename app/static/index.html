@@ -65,6 +65,7 @@
         <div><dt>Running on</dt><dd id="st-env">Checking…</dd></div>
         <div><dt>Model</dt><dd id="st-model">–</dd></div>
         <div><dt>Foundry agent</dt><dd id="st-agent">–</dd></div>
+        <div><dt>Records saved in</dt><dd id="st-storage">–</dd></div>
         <div><dt>Monitoring</dt><dd id="st-monitor">–</dd></div>
       </dl>
     </aside>
@@ -114,6 +115,7 @@
             <div class="patient-list">
               <label class="sr-only" for="patient-filter">Filter patients</label>
               <input type="search" id="patient-filter" placeholder="Filter by name or ID">
+              <button type="button" class="btn quiet" id="add-patient">Add patient</button>
               <ul id="patient-items" role="listbox" aria-label="Patients"></ul>
             </div>
 
@@ -166,6 +168,32 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <template id="tpl-add-patient">
+    <form class="book" id="patient-form" autocomplete="off" novalidate>
+      <h3>Add a patient</h3>
+      <p class="pd-meta">Use made-up people only, never real patient details.</p>
+      <div class="patient-fields">
+        <label>Full name
+          <input type="text" name="name" maxlength="80" required>
+        </label>
+        <label>Date of birth
+          <input type="date" name="birth_date" required>
+        </label>
+        <label>Phone (optional)
+          <input type="tel" name="phone" maxlength="25">
+        </label>
+        <label>Primary care doctor (optional)
+          <input type="text" name="primary_care" maxlength="80">
+        </label>
+        <label class="wide">Notes (optional)
+          <input type="text" name="notes" maxlength="200">
+        </label>
+      </div>
+      <button class="btn primary" type="submit">Save patient</button>
+      <p class="form-error" role="alert"></p>
+    </form>
+  </template>
 
   <template id="tpl-patient-detail">
     <header class="pd-head">
