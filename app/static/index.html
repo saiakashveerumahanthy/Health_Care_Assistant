@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareCompanion | Northfield General Hospital</title>
+  <meta name="description" content="Patient-services assistant for Northfield General Hospital">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <div class="shell">
+    <!-- ============ Sidebar: the hospital "corridor" ============ -->
+    <aside class="rail" aria-label="Main navigation">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="2" y="2" width="28" height="28" rx="8"/>
+          <path d="M13 8h6v5h5v6h-5v5h-6v-5H8v-6h5z"/>
+        </svg>
+        <div>
+          <p class="brand-name">CareCompanion</p>
+          <p class="brand-org">Northfield General Hospital</p>
+        </div>
+      </div>
+
+      <nav class="corridor">
+        <p class="corridor-heading">Ask an assistant</p>
+        <ul>
+          <li><button class="route" data-view="ask" data-assistant="carecompanion" data-line="blue">
+            <span class="route-name">CareCompanion</span>
+            <span class="route-hint">Hours, billing, discharge policy</span>
+          </button></li>
+          <li><button class="route" data-view="ask" data-assistant="scheduling" data-line="green">
+            <span class="route-name">Scheduling</span>
+            <span class="route-hint">Find patients, book visits</span>
+          </button></li>
+          <li><button class="route" data-view="ask" data-assistant="coordinator" data-line="violet">
+            <span class="route-name">Care coordinator</span>
+            <span class="route-hint">Multi-step requests, two specialists</span>
+          </button></li>
+          <li><button class="route" data-view="ask" data-assistant="docs" data-line="slate">
+            <span class="route-name">Azure docs helper</span>
+            <span class="route-hint">Answers from Microsoft Learn</span>
+          </button></li>
+        </ul>
+
+        <p class="corridor-heading">Records</p>
+        <ul>
+          <li><button class="route" data-view="patients" data-line="teal">
+            <span class="route-name">Patients &amp; appointments</span>
+            <span class="route-hint">Look up and book directly</span>
+          </button></li>
+          <li><button class="route" data-view="discharge" data-line="amber">
+            <span class="route-name">Discharge summaries</span>
+            <span class="route-hint">From discharge note to plain language</span>
+          </button></li>
+        </ul>
+      </nav>
+
+      <dl class="system" id="system-status" aria-live="polite">
+        <div><dt>Running on</dt><dd id="st-env">Checking…</dd></div>
+        <div><dt>Model</dt><dd id="st-model">–</dd></div>
+        <div><dt>Foundry agent</dt><dd id="st-agent">–</dd></div>
+        <div><dt>Monitoring</dt><dd id="st-monitor">–</dd></div>
+      </dl>
+    </aside>
+
+    <!-- ============ Main ============ -->
+    <div class="stage">
+      <header class="topbar">
+        <h1 id="view-title">CareCompanion</h1>
+        <div class="topbar-tools">
+          <span class="who" id="who" hidden></span>
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="notice" id="config-notice" role="status" hidden>
+        Foundry isn't connected yet. Add your project endpoint and model name to <code>.env</code>
+        (or the web app's environment variables), then restart the app. Patients &amp; appointments still work.
+      </div>
+
+      <main id="main" tabindex="-1">
+        <!-- ---------------- ASK ---------------- -->
+        <section class="view" id="view-ask" aria-labelledby="view-title">
+          <div class="emergency" id="emergency" role="alert" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg>
+            <p id="emergency-text">If you or someone else may be having a medical emergency, call 911 now.</p>
+            <button type="button" class="link-btn" id="emergency-close">Dismiss</button>
+          </div>
+
+          <div class="thread" id="thread" aria-live="polite" aria-relevant="additions"></div>
+
+          <form class="composer" id="composer" autocomplete="off">
+            <label class="sr-only" for="message">Message</label>
+            <textarea id="message" rows="1" maxlength="2000" placeholder="Ask CareCompanion a question…" required></textarea>
+            <div class="composer-row">
+              <button type="button" class="link-btn" id="new-chat">Start a new conversation</button>
+              <span class="hint">Enter to send, Shift + Enter for a new line</span>
+              <button type="submit" class="btn primary" id="send">Send</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- ---------------- PATIENTS ---------------- -->
+        <section class="view" id="view-patients" hidden>
+          <div class="patients">
+            <div class="patient-list">
+              <label class="sr-only" for="patient-filter">Filter patients</label>
+              <input type="search" id="patient-filter" placeholder="Filter by name or ID">
+              <ul id="patient-items" role="listbox" aria-label="Patients"></ul>
+            </div>
+
+            <div class="patient-detail" id="patient-detail">
+              <p class="empty">Choose a patient to see their appointments.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ---------------- DISCHARGE ---------------- -->
+        <section class="view" id="view-discharge" hidden>
+          <form class="intake" id="discharge-form">
+            <fieldset>
+              <legend>Which discharge note?</legend>
+              <label class="choice"><input type="radio" name="source" value="sample" checked>
+                <span><strong>Sample note</strong> Maria Rivera, cardiac stent, discharged 15 July</span></label>
+              <label class="choice"><input type="radio" name="source" value="upload">
+                <span><strong>Upload a file</strong> PDF, .md or .txt up to 5 MB. Use synthetic data only.</span></label>
+              <input type="file" id="discharge-file" accept=".pdf,.md,.txt" hidden>
+            </fieldset>
+            <button class="btn primary" type="submit" id="discharge-run">Prepare summary</button>
+          </form>
+
+          <ol class="pipeline" id="pipeline" aria-label="Progress">
+            <li data-step="extract"><span class="pip"></span><div><strong>Read the document</strong><small>Content Understanding turns the PDF into text</small></div></li>
+            <li data-step="structure"><span class="pip"></span><div><strong>Pull out key facts</strong><small>The model fills a structured record</small></div></li>
+            <li data-step="summary"><span class="pip"></span><div><strong>Write the patient summary</strong><small>Extractor and writer agents, one after the other</small></div></li>
+          </ol>
+
+          <div class="results" id="discharge-results" hidden>
+            <article class="facts" id="facts" aria-label="Key facts"></article>
+            <article class="summary" aria-label="Patient summary">
+              <header>
+                <h2>After-visit summary</h2>
+                <div class="summary-tools">
+                  <button type="button" class="btn quiet" id="copy-summary">Copy</button>
+                  <button type="button" class="btn quiet" id="print-summary">Print</button>
+                </div>
+              </header>
+              <div class="prose" id="summary-text"></div>
+            </article>
+            <details class="raw">
+              <summary>Show the extracted text</summary>
+              <pre id="raw-markdown"></pre>
+            </details>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <template id="tpl-patient-detail">
+    <header class="pd-head">
+      <div>
+        <h2 class="pd-name"></h2>
+        <p class="pd-meta"></p>
+      </div>
+      <p class="pd-note"></p>
+    </header>
+    <h3>Appointments</h3>
+    <ol class="timeline"></ol>
+    <form class="book" novalidate>
+      <h3>Book an appointment</h3>
+      <div class="book-fields">
+        <label>Department
+          <select name="department" required>
+            <option>Cardiology</option><option>Laboratory</option><option>Orthopedics</option>
+            <option>Physical Therapy</option><option>Primary Care</option><option>Radiology</option>
+          </select>
+        </label>
+        <label>Date
+          <input type="date" name="date" required>
+        </label>
+        <button class="btn primary" type="submit">Book appointment</button>
+      </div>
+      <p class="form-error" role="alert"></p>
+    </form>
+  </template>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Secrets - never commit these
+.env
+*.PublishSettings
+*.publishsettings
+
+# Runtime data written by the labs / web app
+data/bookings.json
+data/bookings.tmp
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

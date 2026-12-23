@@ -1,0 +1,4 @@
+# Only needed to run the tests (locally or in GitHub Actions)
+pytest>=8.0
+httpx>=0.27
+ruff>=0.6
